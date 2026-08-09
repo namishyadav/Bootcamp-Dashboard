@@ -1,0 +1,393 @@
+{
+  "info": {
+    "name": "Bootcamp Dashboard API",
+    "_postman_id": "bootcamp-dashboard-v2",
+    "description": "Complete API test suite for the Bootcamp Analytics Dashboard.\n\nSet the `baseUrl` environment variable to `http://localhost:3001` before running.\n\nAll dashboard endpoints accept a `period` query param: 7d | 30d | month | prev_month | custom.\nFor custom, supply startDate and endDate as YYYY-MM-DD.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3001", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/health"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('success true', () => pm.expect(pm.response.json().success).to.be.true);",
+              "pm.test('status ok', () => pm.expect(pm.response.json().data.status).to.equal('ok'));"
+            ]}
+          }]
+        }
+      ]
+    },
+    {
+      "name": "Dashboard — KPIs",
+      "item": [
+        {
+          "name": "GET /api/dashboard/kpis (default 30d)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/dashboard/kpis" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 200', () => pm.response.to.have.status(200));",
+            "pm.test('success true', () => pm.expect(pm.response.json().success).to.be.true);",
+            "const d = pm.response.json().data;",
+            "pm.test('has orders', () => pm.expect(d).to.have.property('orders'));",
+            "pm.test('has revenue', () => pm.expect(d).to.have.property('revenue'));",
+            "pm.test('has avgOrderValue', () => pm.expect(d).to.have.property('avgOrderValue'));",
+            "pm.test('has discounts', () => pm.expect(d).to.have.property('discounts'));",
+            "pm.test('orders.change is number', () => pm.expect(d.orders.change).to.be.a('number'));",
+            "pm.test('totalUsers >= 0', () => pm.expect(d.totalUsers).to.be.at.least(0));"
+          ]}}]
+        },
+        {
+          "name": "GET /api/dashboard/kpis?period=7d",
+          "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/dashboard/kpis?period=7d", "query": [{"key":"period","value":"7d"}] }},
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 200', () => pm.response.to.have.status(200));",
+            "pm.test('period label correct', () => pm.expect(pm.response.json().data.period).to.equal('Last 7 days'));"
+          ]}}]
+        },
+        {
+          "name": "GET /api/dashboard/kpis?period=month",
+          "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/dashboard/kpis?period=month", "query": [{"key":"period","value":"month"}] }},
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 200', () => pm.response.to.have.status(200));"
+          ]}}]
+        },
+        {
+          "name": "GET /api/dashboard/kpis — invalid period → 400",
+          "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/dashboard/kpis?period=invalid", "query": [{"key":"period","value":"invalid"}] }},
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 400', () => pm.response.to.have.status(400));",
+            "pm.test('success false', () => pm.expect(pm.response.json().success).to.be.false);"
+          ]}}]
+        },
+        {
+          "name": "GET /api/dashboard/kpis — custom range",
+          "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/dashboard/kpis?startDate=2025-01-01&endDate=2025-01-31", "query": [{"key":"startDate","value":"2025-01-01"},{"key":"endDate","value":"2025-01-31"}] }},
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 200', () => pm.response.to.have.status(200));"
+          ]}}]
+        },
+        {
+          "name": "GET /api/dashboard/kpis — inverted dates → 400",
+          "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/dashboard/kpis?startDate=2025-12-31&endDate=2025-01-01", "query": [{"key":"startDate","value":"2025-12-31"},{"key":"endDate","value":"2025-01-01"}] }},
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 400', () => pm.response.to.have.status(400));"
+          ]}}]
+        }
+      ]
+    },
+    {
+      "name": "Dashboard — Revenue",
+      "item": [
+        {
+          "name": "GET /api/dashboard/revenue (30d)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/dashboard/revenue" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 200', () => pm.response.to.have.status(200));",
+            "const d = pm.response.json().data;",
+            "pm.test('has series array', () => pm.expect(d.series).to.be.an('array'));",
+            "pm.test('has monthlyRevenue', () => pm.expect(d.monthlyRevenue).to.be.an('array'));",
+            "pm.test('series items have date/revenue/discount/net', () => {",
+            "  if (d.series.length > 0) {",
+            "    const s = d.series[0];",
+            "    pm.expect(s).to.have.all.keys('date','revenue','discount','net');",
+            "  }",
+            "});"
+          ]}}]
+        },
+        {
+          "name": "GET /api/dashboard/revenue?period=7d",
+          "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/dashboard/revenue?period=7d", "query": [{"key":"period","value":"7d"}] }},
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 200', () => pm.response.to.have.status(200));",
+            "pm.test('series length <= 7', () => pm.expect(pm.response.json().data.series.length).to.be.at.most(7));"
+          ]}}]
+        }
+      ]
+    },
+    {
+      "name": "Dashboard — Orders Trend",
+      "item": [
+        {
+          "name": "GET /api/dashboard/orders (30d)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/dashboard/orders" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 200', () => pm.response.to.have.status(200));",
+            "const d = pm.response.json().data;",
+            "pm.test('has series', () => pm.expect(d.series).to.be.an('array'));",
+            "pm.test('has monthlyOrders', () => pm.expect(d.monthlyOrders).to.be.an('array'));",
+            "pm.test('series items have date+orders', () => {",
+            "  if (d.series.length > 0) pm.expect(d.series[0]).to.have.all.keys('date','orders');",
+            "});"
+          ]}}]
+        }
+      ]
+    },
+    {
+      "name": "Dashboard — Destinations",
+      "item": [
+        {
+          "name": "GET /api/dashboard/destinations (30d)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/dashboard/destinations" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 200', () => pm.response.to.have.status(200));",
+            "const d = pm.response.json().data;",
+            "pm.test('has destinations array', () => pm.expect(d.destinations).to.be.an('array'));",
+            "pm.test('has totalRevenue', () => pm.expect(d.totalRevenue).to.be.a('number'));",
+            "pm.test('dest items have required fields', () => {",
+            "  if (d.destinations.length > 0) {",
+            "    const dest = d.destinations[0];",
+            "    pm.expect(dest).to.have.property('destination_name');",
+            "    pm.expect(dest).to.have.property('orders');",
+            "    pm.expect(dest).to.have.property('revenue');",
+            "    pm.expect(dest).to.have.property('revenueShare');",
+            "  }",
+            "});"
+          ]}}]
+        }
+      ]
+    },
+    {
+      "name": "Dashboard — Products",
+      "item": [
+        {
+          "name": "GET /api/dashboard/products (30d)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/dashboard/products" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 200', () => pm.response.to.have.status(200));",
+            "const d = pm.response.json().data;",
+            "pm.test('has products array', () => pm.expect(d.products).to.be.an('array'));",
+            "pm.test('has top5 array', () => pm.expect(d.top5).to.be.an('array'));",
+            "pm.test('top5 length <= 5', () => pm.expect(d.top5.length).to.be.at.most(5));",
+            "pm.test('product items have periodOrders', () => {",
+            "  if (d.products.length > 0) pm.expect(d.products[0]).to.have.property('periodOrders');",
+            "});"
+          ]}}]
+        }
+      ]
+    },
+    {
+      "name": "Dashboard — Users",
+      "item": [
+        {
+          "name": "GET /api/dashboard/users (30d)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/dashboard/users" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 200', () => pm.response.to.have.status(200));",
+            "const d = pm.response.json().data;",
+            "pm.test('has totalUsers', () => pm.expect(d.totalUsers).to.be.a('number'));",
+            "pm.test('has newUsers object', () => pm.expect(d.newUsers).to.be.an('object'));",
+            "pm.test('newUsers has change', () => pm.expect(d.newUsers.change).to.be.a('number'));",
+            "pm.test('has roleDistribution', () => pm.expect(d.roleDistribution).to.be.an('array'));",
+            "pm.test('has newUsersByMonth', () => pm.expect(d.newUsersByMonth).to.be.an('array'));",
+            "pm.test('newUsersByMonth length is 12', () => pm.expect(d.newUsersByMonth.length).to.equal(12));"
+          ]}}]
+        }
+      ]
+    },
+    {
+      "name": "Dashboard — Recent Orders",
+      "item": [
+        {
+          "name": "GET /api/dashboard/recent-orders (default 10)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/dashboard/recent-orders" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 200', () => pm.response.to.have.status(200));",
+            "const d = pm.response.json().data;",
+            "pm.test('has orders array', () => pm.expect(d.orders).to.be.an('array'));",
+            "pm.test('length <= 10', () => pm.expect(d.orders.length).to.be.at.most(10));",
+            "pm.test('items have enriched fields', () => {",
+            "  if (d.orders.length > 0) {",
+            "    pm.expect(d.orders[0]).to.have.property('order_no');",
+            "    pm.expect(d.orders[0]).to.have.property('net_amount');",
+            "  }",
+            "});"
+          ]}}]
+        },
+        {
+          "name": "GET /api/dashboard/recent-orders?limit=25",
+          "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/dashboard/recent-orders?limit=25", "query": [{"key":"limit","value":"25"}] }},
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 200', () => pm.response.to.have.status(200));",
+            "pm.test('length <= 25', () => pm.expect(pm.response.json().data.orders.length).to.be.at.most(25));"
+          ]}}]
+        }
+      ]
+    },
+    {
+      "name": "Resource — Orders",
+      "item": [
+        {
+          "name": "GET /api/orders (page 1)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/orders" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 200', () => pm.response.to.have.status(200));",
+            "const d = pm.response.json().data;",
+            "pm.test('has rows array', () => pm.expect(d.rows).to.be.an('array'));",
+            "pm.test('has total', () => pm.expect(d.total).to.be.a('number'));",
+            "pm.test('has page', () => pm.expect(d.page).to.equal(1));"
+          ]}}]
+        },
+        {
+          "name": "GET /api/orders?page=2&limit=10&sort=amount&dir=desc",
+          "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/orders?page=2&limit=10&sort=amount&dir=desc", "query": [{"key":"page","value":"2"},{"key":"limit","value":"10"},{"key":"sort","value":"amount"},{"key":"dir","value":"desc"}] }},
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 200', () => pm.response.to.have.status(200));",
+            "pm.test('page is 2', () => pm.expect(pm.response.json().data.page).to.equal(2));"
+          ]}}]
+        },
+        {
+          "name": "GET /api/orders/:id — valid",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/orders/1" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 200 or 404', () => pm.expect([200,404]).to.include(pm.response.code));"
+          ]}}]
+        },
+        {
+          "name": "GET /api/orders/:id — invalid ID → 400",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/orders/abc" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 400', () => pm.response.to.have.status(400));"
+          ]}}]
+        }
+      ]
+    },
+    {
+      "name": "Resource — Products",
+      "item": [
+        {
+          "name": "GET /api/products",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/products" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 200', () => pm.response.to.have.status(200));",
+            "pm.test('has rows', () => pm.expect(pm.response.json().data.rows).to.be.an('array'));"
+          ]}}]
+        },
+        {
+          "name": "GET /api/products?sort=amount&dir=desc",
+          "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/products?sort=amount&dir=desc", "query": [{"key":"sort","value":"amount"},{"key":"dir","value":"desc"}] }},
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 200', () => pm.response.to.have.status(200));"
+          ]}}]
+        },
+        {
+          "name": "GET /api/products/:id — invalid ID → 400",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/products/xyz" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 400', () => pm.response.to.have.status(400));"
+          ]}}]
+        }
+      ]
+    },
+    {
+      "name": "Resource — Users",
+      "item": [
+        {
+          "name": "GET /api/users",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/users" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 200', () => pm.response.to.have.status(200));",
+            "pm.test('has rows + total', () => {",
+            "  const d = pm.response.json().data;",
+            "  pm.expect(d.rows).to.be.an('array');",
+            "  pm.expect(d.total).to.be.a('number');",
+            "});"
+          ]}}]
+        },
+        {
+          "name": "GET /api/users?search=john",
+          "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/users?search=john", "query": [{"key":"search","value":"john"}] }},
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 200', () => pm.response.to.have.status(200));"
+          ]}}]
+        },
+        {
+          "name": "GET /api/users/:id — invalid → 400",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/users/notanid" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 400', () => pm.response.to.have.status(400));"
+          ]}}]
+        }
+      ]
+    },
+    {
+      "name": "Resource — Destinations",
+      "item": [
+        {
+          "name": "GET /api/destinations",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/destinations" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 200', () => pm.response.to.have.status(200));",
+            "pm.test('has rows + total', () => {",
+            "  const d = pm.response.json().data;",
+            "  pm.expect(d.rows).to.be.an('array');",
+            "  pm.expect(d.total).to.be.a('number');",
+            "});"
+          ]}}]
+        },
+        {
+          "name": "GET /api/destinations?active=1",
+          "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/destinations?active=1", "query": [{"key":"active","value":"1"}] }},
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 200', () => pm.response.to.have.status(200));",
+            "pm.test('all rows are active', () => {",
+            "  const rows = pm.response.json().data.rows;",
+            "  rows.forEach(r => pm.expect(r.is_active).to.equal(1));",
+            "});"
+          ]}}]
+        },
+        {
+          "name": "GET /api/destinations?active=0",
+          "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/destinations?active=0", "query": [{"key":"active","value":"0"}] }},
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 200', () => pm.response.to.have.status(200));"
+          ]}}]
+        },
+        {
+          "name": "GET /api/destinations?active=5 — invalid → 400",
+          "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/destinations?active=5", "query": [{"key":"active","value":"5"}] }},
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 400', () => pm.response.to.have.status(400));"
+          ]}}]
+        }
+      ]
+    },
+    {
+      "name": "Edge Cases",
+      "item": [
+        {
+          "name": "Unknown route → 404",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/does-not-exist" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 404', () => pm.response.to.have.status(404));",
+            "pm.test('success false', () => pm.expect(pm.response.json().success).to.be.false);"
+          ]}}]
+        },
+        {
+          "name": "Custom range exceeds 730 days → 400",
+          "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/dashboard/kpis?startDate=2020-01-01&endDate=2025-01-01", "query": [{"key":"startDate","value":"2020-01-01"},{"key":"endDate","value":"2025-01-01"}] }},
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 400', () => pm.response.to.have.status(400));"
+          ]}}]
+        },
+        {
+          "name": "Missing endDate with startDate → 400",
+          "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/dashboard/kpis?startDate=2025-01-01", "query": [{"key":"startDate","value":"2025-01-01"}] }},
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Status 400', () => pm.response.to.have.status(400));"
+          ]}}]
+        }
+      ]
+    }
+  ]
+}
