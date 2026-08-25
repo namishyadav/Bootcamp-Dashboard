@@ -29,6 +29,11 @@ function normalizeError(err) {
     return new ApiError('Unable to connect to the dashboard API.', { isNetwork: true })
   }
 
+  // 404 with no configured backend means the API server isn't reachable
+  if (err.response.status === 404 && !API_BASE_URL) {
+    return new ApiError('Unable to connect to the dashboard API. No backend URL configured.', { isNetwork: true })
+  }
+
   const body = err.response.data
   const message = body?.error?.message || err.message || 'Request failed'
   return new ApiError(message, { isNetwork: false, status: err.response.status })
