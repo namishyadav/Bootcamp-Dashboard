@@ -1,6 +1,7 @@
-import { useMemo, useState, useEffect } from 'react'
+import { useMemo, useState, useEffect, useCallback } from 'react'
 import { ArrowUpRight, BarChart3, ShoppingCart, DollarSign, Users, Sparkles, CircleSlash } from 'lucide-react'
 import { useFilters } from '../../context/FilterContext'
+import { useConnection } from '../../context/ConnectionContext'
 import { useApi } from '../../hooks/useApi'
 import ErrorBanner from '../ui/ErrorBanner'
 import EmptyState from '../ui/EmptyState'
@@ -38,6 +39,12 @@ function SummaryMetric({ label, value, accent = 'text-slate-950' }) {
 
 function DashboardOverview({ onRefresh, loading, lastUpdated, onRangeReset, refreshNonce = 0 }) {
   const { filterParams, period, startDate, endDate, resetFilters } = useFilters()
+  const { retry } = useConnection()
+
+  const handleRetry = useCallback(async () => {
+    const ok = await retry()
+    if (ok) onRefresh?.()
+  }, [retry, onRefresh])
   const fp = filterParams()
   const requestParams = useMemo(() => ({ ...fp, _refresh: refreshNonce }), [fp, refreshNonce])
 
@@ -52,8 +59,10 @@ function DashboardOverview({ onRefresh, loading, lastUpdated, onRangeReset, refr
   const [viewMode, setViewMode] = useState('revenue')
   const [destMode, setDestMode] = useState('revenue')
 
-  const errorMessage = kErr || revenueErr || ordersErr || destErr || prodErr || userErr || recentErr
-  const anyError = Boolean(errorMessage)
+  const allErrors = [kErr, revenueErr, ordersErr, destErr, prodErr, userErr, recentErr].filter(Boolean)
+  const firstError = allErrors[0] || null
+  const isNetworkError = allErrors.some((e) => e?.isNetwork)
+  const anyError = allErrors.length > 0
 
   useEffect(() => {
     setViewMode('revenue')
@@ -99,7 +108,15 @@ function DashboardOverview({ onRefresh, loading, lastUpdated, onRangeReset, refr
 
   return (
     <div className="space-y-6">
-      {anyError && <ErrorBanner message={errorMessage || 'Unable to load dashboard data. Please retry or adjust the date range.'} />}
+      {anyError && (
+        <ErrorBanner
+          title={isNetworkError ? 'Network Error' : 'Data Error'}
+          message={isNetworkError
+            ? 'Unable to connect to the dashboard server.'
+            : firstError?.message || 'Unable to load dashboard data. Please retry or adjust the date range.'}
+          onRetry={isNetworkError ? handleRetry : undefined}
+        />
+      )}
 
       <div className="rounded-3xl border border-surface-border bg-white p-5 shadow-card">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
