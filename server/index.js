@@ -18,7 +18,10 @@ const PORT = process.env.PORT || 3001
 // In production replace the origin with your actual frontend domain.
 const allowedOrigins = [
   'http://localhost:5173',
+  'http://localhost:5174',
+  'http://localhost:5175',
   'http://localhost:4173',
+  'https://namishyadav.github.io',
   process.env.FRONTEND_ORIGIN,
 ].filter(Boolean)
 
